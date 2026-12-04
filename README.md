@@ -177,9 +177,9 @@ flutter run -d chrome     # ou: flutter run -d macos
 
 **Publicar uma nova versão** (precisa estar logado no Firebase CLI com acesso ao projeto):
 ```bash
-cd dashboard && flutter build web --release && cd ..
-firebase deploy --only hosting
+./publicar.sh
 ```
+O script gera o build e publica no Firebase. Cada publicação ganha um código próprio no endereço do app, então um F5 já mostra a versão nova (sem aba anônima). Para conferir qual versão está no ar, clique na letra do seu usuário (ao lado de "Sair"): aparece `MonitorIA vX.Y.Z (build N)`, que vem do `version:` do `dashboard/pubspec.yaml`. Suba esse número a cada entrega.
 
 Se mudar as regras de segurança: `firebase deploy --only firestore:rules`.
 

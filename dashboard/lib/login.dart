@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'logo.dart';
 import 'tema.dart';
 
 /// Login com e-mail e senha (Firebase Authentication). Usuários são criados no console do Firebase.
@@ -77,7 +78,7 @@ class _LoginPageState extends State<LoginPage> {
                   padding: const EdgeInsets.all(32),
                   child: AutofillGroup(
                     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      const Icon(Icons.shield_moon_outlined, color: Cores.verde, size: 48),
+                      const Logo(tamanho: 64),
                       const SizedBox(height: 12),
                       const Text('MonitorIA',
                           textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),

@@ -13,6 +13,7 @@ import 'login.dart';
 import 'auditoria.dart';
 import 'estoque3d/estoques_page.dart';
 import 'alertas.dart';
+import 'logo.dart';
 import 'tema.dart';
 
 Future<void> main() async {
@@ -136,6 +137,16 @@ class _ShellState extends State<Shell> {
         value: 'sair',
         child: Row(children: [Icon(Icons.logout, size: 18), SizedBox(width: 8), Text('Sair')]),
       ),
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        enabled: false,
+        height: 32,
+        child: FutureBuilder<String>(
+          future: versaoApp,
+          builder: (_, s) =>
+              Text('MonitorIA ${s.data ?? ''}', style: const TextStyle(fontSize: 12, color: Cores.textoSec)),
+        ),
+      ),
     ],
     child: CircleAvatar(
       backgroundColor: Cores.verde,
@@ -174,7 +185,7 @@ class _ShellState extends State<Shell> {
             padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
             child: Row(
               children: [
-                const Icon(Icons.shield_moon_outlined, color: Colors.white, size: 24),
+                const Logo(tamanho: 28),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
@@ -235,7 +246,7 @@ class _ShellState extends State<Shell> {
                           labelType: NavigationRailLabelType.all,
                           leading: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Icon(Icons.shield_moon_outlined, color: Cores.verde, size: 32),
+                            child: const Logo(tamanho: 40),
                           ),
                           trailing: Expanded(
                             child: Align(
