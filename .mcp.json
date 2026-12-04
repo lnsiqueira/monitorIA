@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "monitor": {
+      "command": "/Users/lucianonunesdesiqueira/Desktop/Free/outros/monitor/.venv/bin/python",
+      "args": ["/Users/lucianonunesdesiqueira/Desktop/Free/outros/monitor/mcp_server.py"]
+    }
+  }
+}

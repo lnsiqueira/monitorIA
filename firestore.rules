@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// Regras do MonitorIA.
+// - Só usuários logados (Firebase Authentication) leem os dados.
+// - Entradas, fotos, pessoas e status são gravados apenas pelo monitor (Admin SDK, que ignora estas regras).
+// - Pelo dashboard, o usuário só pode marcar uma entrada como vista (com o próprio e-mail)
+//   e criar registros de auditoria em seu nome. Auditoria nunca é alterada nem apagada.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() {
+      return request.auth != null;
+    }
+
+    match /eventos/{id} {
+      allow read: if logado();
+      allow update: if logado()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visualizado_em', 'visualizado_por'])
+        && request.resource.data.visualizado_por == request.auth.token.email;
+    }
+
+    match /auditoria/{id} {
+      allow read: if logado();
+      allow create: if logado()
+        && request.resource.data.usuario == request.auth.token.email
+        && request.resource.data.tipo in ['alerta_visualizado', 'exportacao']
+        && request.resource.data.data_hora == request.time;
+    }
+
+    match /fotos/{id} { allow read: if logado(); }
+    match /pessoas/{id} { allow read: if logado(); }
+    match /fotos_pessoas/{id} { allow read: if logado(); }
+    match /status/{id} { allow read: if logado(); }
+  }
+}

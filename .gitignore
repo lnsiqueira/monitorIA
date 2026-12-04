@@ -1,0 +1,11 @@
+.venv/
+.env
+data/
+models/*.onnx
+__pycache__/
+dashboard/build/
+dashboard/.dart_tool/
+firebase-key.json
+.DS_Store
+.firebase/
+*.log
