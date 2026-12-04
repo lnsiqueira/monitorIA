@@ -1,12 +1,12 @@
 {
-    "name": "monitor_dashboard",
-    "short_name": "monitor_dashboard",
+    "name": "MonitorIA",
+    "short_name": "MonitorIA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#00463A",
+    "theme_color": "#008069",
+    "description": "MonitorIA — monitoramento de estoques com reconhecimento facial",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

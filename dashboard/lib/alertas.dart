@@ -30,6 +30,7 @@ class _Conversa {
 class _AlertasPageState extends State<AlertasPage> {
   String _selecionada = _todos;
   String _busca = '';
+  bool _abriu = false; // no celular: lista de conversas ou o chat aberto
 
   MonitorStore get store => widget.store;
 
@@ -38,12 +39,19 @@ class _AlertasPageState extends State<AlertasPage> {
     for (final e in store.eventos) {
       porPessoa.putIfAbsent(e.pessoaNome, () => []).add(e);
     }
-    final lista = porPessoa.entries
-        .map((kv) => _Conversa(kv.key, kv.key, kv.value.firstWhere((e) => e.pessoaId != null,
-                orElse: () => kv.value.first).pessoaId, kv.value))
-        .where((c) => _busca.isEmpty || c.titulo.toLowerCase().contains(_busca.toLowerCase()))
-        .toList()
-      ..sort((a, b) => b.ultimo!.dataHora.compareTo(a.ultimo!.dataHora));
+    final lista =
+        porPessoa.entries
+            .map(
+              (kv) => _Conversa(
+                kv.key,
+                kv.key,
+                kv.value.firstWhere((e) => e.pessoaId != null, orElse: () => kv.value.first).pessoaId,
+                kv.value,
+              ),
+            )
+            .where((c) => _busca.isEmpty || c.titulo.toLowerCase().contains(_busca.toLowerCase()))
+            .toList()
+          ..sort((a, b) => b.ultimo!.dataHora.compareTo(a.ultimo!.dataHora));
     return [_Conversa(_todos, 'Todas as entradas', null, store.eventos), ...lista];
   }
 
@@ -54,11 +62,30 @@ class _AlertasPageState extends State<AlertasPage> {
       builder: (context, _) {
         final conversas = _conversas();
         final atual = conversas.firstWhere((c) => c.chave == _selecionada, orElse: () => conversas.first);
-        return Row(children: [
-          SizedBox(width: 380, child: _listaConversas(conversas)),
-          const VerticalDivider(width: 1),
-          Expanded(child: _Chat(key: ValueKey(atual.chave), conversa: atual, store: store)),
-        ]);
+        if (ehCelular(context)) {
+          if (!_abriu) return _listaConversas(conversas);
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (pop, _) {
+              if (!pop) setState(() => _abriu = false);
+            },
+            child: _Chat(
+              key: ValueKey(atual.chave),
+              conversa: atual,
+              store: store,
+              aoVoltar: () => setState(() => _abriu = false),
+            ),
+          );
+        }
+        return Row(
+          children: [
+            SizedBox(width: 380, child: _listaConversas(conversas)),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: _Chat(key: ValueKey(atual.chave), conversa: atual, store: store),
+            ),
+          ],
+        );
       },
     );
   }
@@ -66,38 +93,44 @@ class _AlertasPageState extends State<AlertasPage> {
   Widget _listaConversas(List<_Conversa> conversas) {
     return Container(
       color: Colors.white,
-      child: Column(children: [
-        _StatusBar(store: store),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-          child: TextField(
-            onChanged: (v) => setState(() => _busca = v),
-            decoration: InputDecoration(
-              hintText: 'Pesquisar pessoa',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              filled: true,
-              fillColor: Cores.fundo,
-              isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+      child: Column(
+        children: [
+          _StatusBar(store: store),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: TextField(
+              onChanged: (v) => setState(() => _busca = v),
+              decoration: InputDecoration(
+                hintText: 'Pesquisar pessoa',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                filled: true,
+                fillColor: Cores.fundo,
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+              ),
             ),
           ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: store.eventos.isEmpty
-              ? const Center(
-                  child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('Nenhuma entrada registrada ainda.\nAs entradas aparecem aqui em tempo real.',
-                      textAlign: TextAlign.center, style: TextStyle(color: Cores.textoSec)),
-                ))
-              : ListView.separated(
-                  itemCount: conversas.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1, indent: 76),
-                  itemBuilder: (_, i) => _itemConversa(conversas[i]),
-                ),
-        ),
-      ]),
+          const Divider(height: 1),
+          Expanded(
+            child: store.eventos.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Nenhuma entrada registrada ainda.\nAs entradas aparecem aqui em tempo real.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Cores.textoSec),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: conversas.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1, indent: 76),
+                    itemBuilder: (_, i) => _itemConversa(conversas[i]),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -107,38 +140,55 @@ class _AlertasPageState extends State<AlertasPage> {
     return Material(
       color: sel ? Cores.selecionado : Colors.white,
       child: ListTile(
-        onTap: () => setState(() => _selecionada = c.chave),
+        onTap: () => setState(() {
+          _selecionada = c.chave;
+          _abriu = true;
+        }),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Avatar(conversaTodos: c.chave == _todos, desconhecido: c.desconhecido, pessoaId: c.pessoaId),
-        title: Text(c.titulo, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w500)),
+        title: Text(
+          c.titulo,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w500),
+        ),
         subtitle: u == null
             ? null
-            : Row(children: [
-                if (u.visto) const Icon(Icons.done_all, size: 16, color: Cores.lido),
-                if (u.visto) const SizedBox(width: 3),
-                Expanded(
-                  child: Text(
-                    c.chave == _todos ? '${u.pessoaNome} entrou em ${u.local}' : 'Entrou em ${u.local}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Cores.textoSec),
+            : Row(
+                children: [
+                  if (u.visto) const Icon(Icons.done_all, size: 16, color: Cores.lido),
+                  if (u.visto) const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(
+                      c.chave == _todos ? '${u.pessoaNome} entrou em ${u.local}' : 'Entrou em ${u.local}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Cores.textoSec),
+                    ),
                   ),
+                ],
+              ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (u != null)
+              Text(
+                _horaCurta(u.dataHora),
+                style: TextStyle(fontSize: 12, color: c.naoLidos > 0 ? Cores.verdeClaro : Cores.textoSec),
+              ),
+            const SizedBox(height: 4),
+            if (c.naoLidos > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.desconhecido ? Cores.alerta : Cores.verdeClaro,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ]),
-        trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          if (u != null)
-            Text(_horaCurta(u.dataHora),
-                style: TextStyle(fontSize: 12, color: c.naoLidos > 0 ? Cores.verdeClaro : Cores.textoSec)),
-          const SizedBox(height: 4),
-          if (c.naoLidos > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                  color: c.desconhecido ? Cores.alerta : Cores.verdeClaro, borderRadius: BorderRadius.circular(12)),
-              child: Text('${c.naoLidos}', style: const TextStyle(color: Colors.white, fontSize: 12)),
-            ),
-        ]),
+                child: Text('${c.naoLidos}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -163,22 +213,28 @@ class Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (conversaTodos) {
       return CircleAvatar(
-          radius: raio, backgroundColor: Cores.verde, child: const Icon(Icons.videocam, color: Colors.white));
+        radius: raio,
+        backgroundColor: Cores.verde,
+        child: const Icon(Icons.videocam, color: Colors.white),
+      );
     }
     if (desconhecido || pessoaId == null) {
       return CircleAvatar(
-          radius: raio,
-          backgroundColor: Cores.alerta.withValues(alpha: 0.15),
-          child: const Icon(Icons.person_off, color: Cores.alerta));
+        radius: raio,
+        backgroundColor: Cores.alerta.withValues(alpha: 0.15),
+        child: const Icon(Icons.person_off, color: Cores.alerta),
+      );
     }
     return CircleAvatar(
       radius: raio,
       backgroundColor: const Color(0xFFDFE5E7),
       child: ClipOval(
-        child: FotoFirestore.pessoa(pessoaId!,
-            largura: raio * 2,
-            altura: raio * 2,
-            semFoto: const Icon(Icons.person, color: Colors.white)),
+        child: FotoFirestore.pessoa(
+          pessoaId!,
+          largura: raio * 2,
+          altura: raio * 2,
+          semFoto: const Icon(Icons.person, color: Colors.white),
+        ),
       ),
     );
   }
@@ -195,22 +251,26 @@ class _StatusBar extends StatelessWidget {
     final texto = !store.conectado
         ? 'Sem conexão com a API — reconectando…'
         : online
-            ? 'Monitorando · ${st['camera']} · ${st['local']}'
-            : 'Monitor ${st['estado'] ?? 'parado'} · ${st['camera'] ?? ''}';
+        ? 'Monitorando · ${st['camera']} · ${st['local']}'
+        : 'Monitor ${st['estado'] ?? 'parado'} · ${st['camera'] ?? ''}';
     return Container(
       height: 60,
       color: Cores.fundo,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: online ? Cores.verdeClaro : Cores.alerta),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(texto, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
-        IconButton(tooltip: 'Recarregar', onPressed: store.recarregar, icon: const Icon(Icons.refresh)),
-      ]),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: online ? Cores.verdeClaro : Cores.alerta),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(texto, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+          ),
+          IconButton(tooltip: 'Recarregar', onPressed: store.recarregar, icon: const Icon(Icons.refresh)),
+        ],
+      ),
     );
   }
 }
@@ -218,7 +278,8 @@ class _StatusBar extends StatelessWidget {
 class _Chat extends StatefulWidget {
   final _Conversa conversa;
   final MonitorStore store;
-  const _Chat({super.key, required this.conversa, required this.store});
+  final VoidCallback? aoVoltar;
+  const _Chat({super.key, required this.conversa, required this.store, this.aoVoltar});
 
   @override
   State<_Chat> createState() => _ChatState();
@@ -245,45 +306,63 @@ class _ChatState extends State<_Chat> {
   Widget build(BuildContext context) {
     final c = widget.conversa;
     final todos = c.chave == _todos;
-    return Column(children: [
-      Container(
-        height: 60,
-        color: Cores.fundo,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(children: [
-          Avatar(conversaTodos: todos, desconhecido: c.desconhecido, pessoaId: c.pessoaId, raio: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-              Text('${c.eventos.length} entrada(s) registrada(s)',
-                  style: const TextStyle(fontSize: 12, color: Cores.textoSec)),
-            ]),
-          ),
-        ]),
-      ),
-      Expanded(
-        child: Container(
-          color: Cores.chatFundo,
-          child: c.eventos.isEmpty
-              ? const Center(child: Text('Sem entradas.'))
-              : ListView.builder(
-                  reverse: true, // mais recente embaixo, como num chat
-                  padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 16),
-                  itemCount: c.eventos.length,
-                  itemBuilder: (_, i) {
-                    final e = c.eventos[i];
-                    final anterior = i + 1 < c.eventos.length ? c.eventos[i + 1] : null;
-                    final novoDia = anterior == null || !DateUtils.isSameDay(anterior.dataHora, e.dataHora);
-                    return Column(children: [
-                      if (novoDia) _SeparadorDia(e.dataHora),
-                      _Balao(evento: e, mostrarNome: todos),
-                    ]);
-                  },
+    return Column(
+      children: [
+        Container(
+          height: 60,
+          color: Cores.fundo,
+          padding: EdgeInsets.only(left: widget.aoVoltar == null ? 16 : 4, right: 16),
+          child: Row(
+            children: [
+              if (widget.aoVoltar != null) IconButton(onPressed: widget.aoVoltar, icon: const Icon(Icons.arrow_back)),
+              Avatar(conversaTodos: todos, desconhecido: c.desconhecido, pessoaId: c.pessoaId, raio: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.titulo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                    ),
+                    Text(
+                      '${c.eventos.length} entrada(s) registrada(s)',
+                      style: const TextStyle(fontSize: 12, color: Cores.textoSec),
+                    ),
+                  ],
                 ),
+              ),
+            ],
+          ),
         ),
-      ),
-    ]);
+        Expanded(
+          child: Container(
+            color: Cores.chatFundo,
+            child: c.eventos.isEmpty
+                ? const Center(child: Text('Sem entradas.'))
+                : ListView.builder(
+                    reverse: true, // mais recente embaixo, como num chat
+                    padding: EdgeInsets.symmetric(horizontal: ehCelular(context) ? 10 : 48, vertical: 16),
+                    itemCount: c.eventos.length,
+                    itemBuilder: (_, i) {
+                      final e = c.eventos[i];
+                      final anterior = i + 1 < c.eventos.length ? c.eventos[i + 1] : null;
+                      final novoDia = anterior == null || !DateUtils.isSameDay(anterior.dataHora, e.dataHora);
+                      return Column(
+                        children: [
+                          if (novoDia) _SeparadorDia(e.dataHora),
+                          _Balao(evento: e, mostrarNome: todos),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -297,15 +376,17 @@ class _SeparadorDia extends StatelessWidget {
     final texto = DateUtils.isSameDay(dia, hoje)
         ? 'HOJE'
         : DateUtils.isSameDay(dia, hoje.subtract(const Duration(days: 1)))
-            ? 'ONTEM'
-            : DateFormat("d 'de' MMMM 'de' y", 'pt_BR').format(dia).toUpperCase();
+        ? 'ONTEM'
+        : DateFormat("d 'de' MMMM 'de' y", 'pt_BR').format(dia).toUpperCase();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 1, offset: Offset(0, 1)),
-        ]),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 1, offset: Offset(0, 1))],
+        ),
         child: Text(texto, style: const TextStyle(fontSize: 12, color: Cores.textoSec)),
       ),
     );
@@ -320,6 +401,7 @@ class _Balao extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = evento;
+    final larg = (MediaQuery.sizeOf(context).width - 40).clamp(200.0, 372.0); // cabe no celular
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
@@ -331,52 +413,73 @@ class _Balao extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 1, offset: Offset(0, 1))],
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          GestureDetector(
-            onTap: () => abrirFoto(context, e),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.zoomIn,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: FotoFirestore.evento(
-                  e.id,
-                  largura: 372,
-                  altura: 210,
-                  semFoto: Container(
-                    width: 372,
-                    height: 80,
-                    color: Colors.black12,
-                    alignment: Alignment.center,
-                    child: const Text('Foto indisponível', style: TextStyle(color: Cores.textoSec)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: () => abrirFoto(context, e),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.zoomIn,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: FotoFirestore.evento(
+                    e.id,
+                    largura: larg,
+                    altura: larg * 210 / 372,
+                    semFoto: Container(
+                      width: larg,
+                      height: 80,
+                      color: Colors.black12,
+                      alignment: Alignment.center,
+                      child: const Text('Foto indisponível', style: TextStyle(color: Cores.textoSec)),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                e.conhecido ? '✅ ${e.pessoaNome} entrou em ${e.local}' : '🚨 Pessoa desconhecida em ${e.local}',
-                style: TextStyle(
-                    fontWeight: FontWeight.w600, color: e.conhecido ? Colors.black87 : Cores.alerta, fontSize: 14.5),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.conhecido ? '✅ ${e.pessoaNome} entrou em ${e.local}' : '🚨 Pessoa desconhecida em ${e.local}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: e.conhecido ? Colors.black87 : Cores.alerta,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '📷 ${e.camera}${e.similaridade != null && e.conhecido ? ' · confiança ${(e.similaridade! * 100).round()}%' : ''} · #${e.id}',
+                    style: const TextStyle(fontSize: 12.5, color: Cores.textoSec),
+                  ),
+                  if (e.visto)
+                    Text(
+                      'Visto por ${e.visualizadoPor} às ${e.visualizadoEm!.substring(11, 16)}',
+                      style: const TextStyle(fontSize: 11.5, color: Cores.textoSec, fontStyle: FontStyle.italic),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        DateFormat.Hm().format(e.dataHora),
+                        style: const TextStyle(fontSize: 11, color: Cores.textoSec),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        e.visto ? Icons.done_all : Icons.done,
+                        size: 16,
+                        color: e.visto ? Cores.lido : Cores.textoSec,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                '📷 ${e.camera}${e.similaridade != null && e.conhecido ? ' · confiança ${(e.similaridade! * 100).round()}%' : ''} · #${e.id}',
-                style: const TextStyle(fontSize: 12.5, color: Cores.textoSec),
-              ),
-              if (e.visto)
-                Text('Visto por ${e.visualizadoPor} às ${e.visualizadoEm!.substring(11, 16)}',
-                    style: const TextStyle(fontSize: 11.5, color: Cores.textoSec, fontStyle: FontStyle.italic)),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Text(DateFormat.Hm().format(e.dataHora), style: const TextStyle(fontSize: 11, color: Cores.textoSec)),
-                const SizedBox(width: 4),
-                Icon(e.visto ? Icons.done_all : Icons.done, size: 16, color: e.visto ? Cores.lido : Cores.textoSec),
-              ]),
-            ]),
-          ),
-        ]),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -388,27 +491,33 @@ void abrirFoto(BuildContext context, Evento e) {
     builder: (ctx) => Dialog(
       backgroundColor: Colors.black,
       insetPadding: const EdgeInsets.all(32),
-      child: Stack(children: [
-        InteractiveViewer(child: Center(child: FotoFirestore.evento(e.id, fit: BoxFit.contain))),
-        Positioned(
-          left: 16,
-          bottom: 16,
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            color: Colors.black54,
-            child: Text(
-              '${e.pessoaNome} · ${e.local} · ${DateFormat('dd/MM/yyyy HH:mm:ss').format(e.dataHora)} · evento #${e.id}',
-              style: const TextStyle(color: Colors.white),
+      child: Stack(
+        children: [
+          InteractiveViewer(
+            child: Center(child: FotoFirestore.evento(e.id, fit: BoxFit.contain)),
+          ),
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              color: Colors.black54,
+              child: Text(
+                '${e.pessoaNome} · ${e.local} · ${DateFormat('dd/MM/yyyy HH:mm:ss').format(e.dataHora)} · evento #${e.id}',
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
           ),
-        ),
-        Positioned(
-          right: 8,
-          top: 8,
-          child: IconButton(
-              onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white)),
-        ),
-      ]),
+          Positioned(
+            right: 8,
+            top: 8,
+            child: IconButton(
+              onPressed: () => Navigator.pop(ctx),
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

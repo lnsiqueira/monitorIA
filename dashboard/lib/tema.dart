@@ -20,3 +20,6 @@ ThemeData temaClaro() => ThemeData(
       fontFamily: 'Roboto',
       dividerColor: const Color(0xFFE9EDEF),
     );
+
+/// Telas estreitas (celular): navegação embaixo e painéis empilhados.
+bool ehCelular(BuildContext context) => MediaQuery.sizeOf(context).width < 720;

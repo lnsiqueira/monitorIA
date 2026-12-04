@@ -29,7 +29,7 @@ class MonitorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Monitor',
+      title: 'MonitorIA',
       debugShowCheckedModeBanner: false,
       theme: temaClaro(),
       locale: const Locale('pt', 'BR'),
@@ -85,7 +85,7 @@ class _ShellState extends State<Shell> {
   void _aoMudar() {
     final n = store.naoLidos;
     SystemChrome.setApplicationSwitcherDescription(
-      ApplicationSwitcherDescription(label: n > 0 ? '($n) Monitor' : 'Monitor', primaryColor: 0xFF008069),
+      ApplicationSwitcherDescription(label: n > 0 ? '($n) MonitorIA' : 'MonitorIA', primaryColor: 0xFF008069),
     );
   }
 
@@ -94,111 +94,181 @@ class _ShellState extends State<Shell> {
     final cor = e.conhecido ? Cores.verde : Cores.alerta;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        width: 420,
-        duration: const Duration(seconds: 6),
-        backgroundColor: Colors.white,
-        content: Row(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: FotoFirestore.evento(e.id, largura: 64, altura: 48),
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          width: ehCelular(context) ? null : 420,
+          duration: const Duration(seconds: 6),
+          backgroundColor: Colors.white,
+          content: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: FotoFirestore.evento(e.id, largura: 64, altura: 48),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      e.conhecido ? 'Entrada: ${e.pessoaNome}' : 'Pessoa desconhecida!',
+                      style: TextStyle(color: cor, fontWeight: FontWeight.bold),
+                    ),
+                    Text('${e.local} · ${e.camera}', style: const TextStyle(color: Colors.black87)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(e.conhecido ? 'Entrada: ${e.pessoaNome}' : 'Pessoa desconhecida!',
-                  style: TextStyle(color: cor, fontWeight: FontWeight.bold)),
-              Text('${e.local} · ${e.camera}', style: const TextStyle(color: Colors.black87)),
-            ]),
-          ),
-        ]),
-        action: SnackBarAction(
-          label: 'VER',
-          textColor: Cores.verde,
-          onPressed: () => setState(() => _aba = 0),
+          action: SnackBarAction(label: 'VER', textColor: Cores.verde, onPressed: () => setState(() => _aba = 0)),
         ),
-      ));
+      );
   }
+
+  Widget _menuUsuario() => PopupMenuButton<String>(
+    tooltip: store.operador,
+    onSelected: (_) => FirebaseAuth.instance.signOut(),
+    itemBuilder: (_) => [
+      PopupMenuItem(enabled: false, child: Text(store.operador)),
+      const PopupMenuItem(
+        value: 'sair',
+        child: Row(children: [Icon(Icons.logout, size: 18), SizedBox(width: 8), Text('Sair')]),
+      ),
+    ],
+    child: CircleAvatar(
+      backgroundColor: Cores.verde,
+      child: Text(
+        store.operador.isEmpty ? '?' : store.operador[0].toUpperCase(),
+        style: const TextStyle(color: Colors.white),
+      ),
+    ),
+  );
+
+  Widget _badgeAlertas(Widget icone) => Badge(
+    isLabelVisible: store.naoLidos > 0,
+    label: Text('${store.naoLidos}'),
+    backgroundColor: Cores.verdeClaro,
+    child: icone,
+  );
+
+  Widget _paginas() => IndexedStack(
+    index: _aba,
+    children: [
+      AlertasPage(store: store),
+      _aba == 1 ? EstoquesPage(store: store) : const SizedBox(), // 3D só anima quando visível
+      AuditoriaPage(store: store, ativa: _aba == 2),
+    ],
+  );
+
+  /// Celular: barra superior com o usuário e navegação embaixo.
+  Widget _layoutCelular() => Scaffold(
+    backgroundColor: Cores.fundo,
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          Container(
+            color: Cores.verde,
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            child: Row(
+              children: [
+                const Icon(Icons.shield_moon_outlined, color: Colors.white, size: 24),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'MonitorIA',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                _menuUsuario(),
+              ],
+            ),
+          ),
+          Expanded(child: _paginas()),
+        ],
+      ),
+    ),
+    bottomNavigationBar: NavigationBar(
+      height: 64,
+      selectedIndex: _aba,
+      onDestinationSelected: (i) => setState(() => _aba = i),
+      destinations: [
+        NavigationDestination(
+          icon: _badgeAlertas(const Icon(Icons.chat_outlined)),
+          selectedIcon: _badgeAlertas(const Icon(Icons.chat)),
+          label: 'Alertas',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.view_in_ar_outlined),
+          selectedIcon: Icon(Icons.view_in_ar),
+          label: 'Estoques 3D',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.fact_check_outlined),
+          selectedIcon: Icon(Icons.fact_check),
+          label: 'Auditoria',
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => Scaffold(
-        backgroundColor: Cores.fundo,
-        body: Column(children: [
-          Container(height: 6, color: Cores.verde),
-          Expanded(
-            child: Row(children: [
-              NavigationRail(
-                backgroundColor: Cores.lateral,
-                selectedIndex: _aba,
-                onDestinationSelected: (i) => setState(() => _aba = i),
-                labelType: NavigationRailLabelType.all,
-                leading: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Icon(Icons.shield_moon_outlined, color: Cores.verde, size: 32),
-                ),
-                trailing: Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: PopupMenuButton<String>(
-                        tooltip: store.operador,
-                        onSelected: (_) => FirebaseAuth.instance.signOut(),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(enabled: false, child: Text(store.operador)),
-                          const PopupMenuItem(
-                            value: 'sair',
-                            child: Row(children: [Icon(Icons.logout, size: 18), SizedBox(width: 8), Text('Sair')]),
+      builder: (context, _) => ehCelular(context)
+          ? _layoutCelular()
+          : Scaffold(
+              backgroundColor: Cores.fundo,
+              body: Column(
+                children: [
+                  Container(height: 6, color: Cores.verde),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        NavigationRail(
+                          backgroundColor: Cores.lateral,
+                          selectedIndex: _aba,
+                          onDestinationSelected: (i) => setState(() => _aba = i),
+                          labelType: NavigationRailLabelType.all,
+                          leading: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Icon(Icons.shield_moon_outlined, color: Cores.verde, size: 32),
                           ),
-                        ],
-                        child: CircleAvatar(
-                          backgroundColor: Cores.verde,
-                          child: Text(store.operador.isEmpty ? '?' : store.operador[0].toUpperCase(),
-                              style: const TextStyle(color: Colors.white)),
+                          trailing: Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Padding(padding: const EdgeInsets.only(bottom: 16), child: _menuUsuario()),
+                            ),
+                          ),
+                          destinations: [
+                            NavigationRailDestination(
+                              icon: _badgeAlertas(const Icon(Icons.chat_outlined)),
+                              selectedIcon: const Icon(Icons.chat),
+                              label: const Text('Alertas'),
+                            ),
+                            const NavigationRailDestination(
+                              icon: Icon(Icons.view_in_ar_outlined),
+                              selectedIcon: Icon(Icons.view_in_ar),
+                              label: Text('Estoques 3D'),
+                            ),
+                            const NavigationRailDestination(
+                              icon: Icon(Icons.fact_check_outlined),
+                              selectedIcon: Icon(Icons.fact_check),
+                              label: Text('Auditoria'),
+                            ),
+                          ],
                         ),
-                      ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: _paginas()),
+                      ],
                     ),
-                  ),
-                ),
-                destinations: [
-                  NavigationRailDestination(
-                    icon: Badge(
-                      isLabelVisible: store.naoLidos > 0,
-                      label: Text('${store.naoLidos}'),
-                      backgroundColor: Cores.verdeClaro,
-                      child: const Icon(Icons.chat_outlined),
-                    ),
-                    selectedIcon: const Icon(Icons.chat),
-                    label: const Text('Alertas'),
-                  ),
-                  const NavigationRailDestination(
-                    icon: Icon(Icons.view_in_ar_outlined),
-                    selectedIcon: Icon(Icons.view_in_ar),
-                    label: Text('Estoques 3D'),
-                  ),
-                  const NavigationRailDestination(
-                    icon: Icon(Icons.fact_check_outlined),
-                    selectedIcon: Icon(Icons.fact_check),
-                    label: Text('Auditoria'),
                   ),
                 ],
               ),
-              const VerticalDivider(width: 1),
-              Expanded(
-                child: IndexedStack(index: _aba, children: [
-                  AlertasPage(store: store),
-                  _aba == 1 ? EstoquesPage(store: store) : const SizedBox(), // 3D só anima quando visível
-                  AuditoriaPage(store: store, ativa: _aba == 2),
-                ]),
-              ),
-            ]),
-          ),
-        ]),
-      ),
+            ),
     );
   }
 }

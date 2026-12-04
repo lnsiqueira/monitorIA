@@ -156,7 +156,8 @@ class _Proj {
     var r = f.cross(const V3(0, 1, 0)).normal;
     if (r.comprimento == 0) r = const V3(1, 0, 0);
     final u = r.cross(f);
-    return _Proj._(c, r, u, f, s.height * 1.1, s.width / 2, s.height / 2);
+    // em tela em pé (celular) a largura limita o zoom, para a cena não sair pelas laterais
+    return _Proj._(c, r, u, f, math.min(s.height, s.width * .95) * 1.1, s.width / 2, s.height / 2);
   }
   _Proj._(this.c, this.r, this.u, this.f, this.foco, this.cx, this.cy);
 
